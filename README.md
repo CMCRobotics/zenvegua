@@ -92,7 +92,7 @@ Uses only `love.image.newImageData(w, h, "rgba8", string)`, `love.graphics.newIm
 `Image:replacePixels`. LövePotion's current release is based on LÖVE 12 and embeds plain
 Lua 5.1 (not LuaJIT), so it is not a drop-in LÖVE 11 target. See "Verified" below.
 
-See `demo/` for an animated gauge.
+See `demo/love/` for an animated gauge.
 
 ### KOReader
 
@@ -109,14 +109,111 @@ Dithering maps luma (composited over white) to 16 levels with a 4x4 Bayer matrix
 writes `Color8(level * 17)`. The refresh mode defaults to `"ui"`. Use `"fast"` for
 animation.
 
+## KOReader development setup
+
+The KOReader part has three pieces: the emulator (to run on your desktop), the plugin
+(`demo/koreader/zenvegua.koplugin/`), and the device (a Kindle running KOReader).
+
+### 1. Install the build prerequisites (Debian/Ubuntu)
+
+These are taken from KOReader's `doc/Building.md`:
+
+```sh
+sudo apt install --no-install-recommends autoconf automake build-essential \
+    ca-certificates cmake gcc-multilib gettext git libtool libtool-bin meson \
+    nasm ninja-build patch pkg-config unzip wget
+```
+
+To build SDL3 from source, which KOReader does when there is no system package, also
+install the X11 and Wayland headers:
+
+```sh
+sudo apt install --no-install-recommends libegl-dev libwayland-dev libxkbcommon-dev \
+    libx11-dev libxcursor-dev libxext-dev libxi-dev libxrandr-dev libxss-dev libxtst-dev
+```
+
+If `meson` is too old or missing (the Ubuntu package has been a problem), install it in a
+user virtualenv. This needs no root:
+
+```sh
+python3 -m venv ~/.local/share/meson-venv
+~/.local/share/meson-venv/bin/pip install meson
+mkdir -p ~/.local/bin && ln -sf ~/.local/share/meson-venv/bin/meson ~/.local/bin/meson
+export PATH="$HOME/.local/bin:$PATH"      # add this to your shell profile
+```
+
+### 2. Clone and build the emulator
+
+```sh
+git clone https://github.com/koreader/koreader.git
+cd koreader
+./kodev fetch-thirdparty    # optional, downloads third-party sources up front
+./kodev build
+```
+
+The first build takes a long time. If it stops with `Could not find Meson` or
+`No CMAKE_ASM_NASM_COMPILER`, one of the prerequisites in step 1 is missing. The clone is
+large, so keep it out of this project's version control.
+
+### 3. Build and install the plugin
+
+From the repository root:
+
+```sh
+tests/build_koplugin.sh                                     # copies zenvegua/ and gauge.svg into the plugin
+cp -r demo/koreader/zenvegua.koplugin <koreader>/plugins/ # <koreader> is the clone from step 2
+```
+
+`build_koplugin.sh` copies the current library into the plugin folder, so run it again after
+changing anything in `zenvegua/`.
+
+### 4. Run the emulator
+
+```sh
+cd <koreader>
+./kodev run
+```
+
+Open the top menu, go to **More tools**, and tap **zenvegua: gauge demo**. Tap the screen to
+close. The needle sweeps for about 30 seconds.
+
+On a machine without a display, run it under a virtual one:
+
+```sh
+xvfb-run -a -s "-screen 0 1280x1024x24" ./kodev run
+```
+
+Plugin load errors appear in the emulator's log. Look for `zenvegua`, and for
+`PluginLoader` warnings.
+
+### 5. Deploy to a Kindle
+
+1. Install a released KOReader build on the Kindle, following KOReader's device
+   instructions. You don't need to build KOReader for the device.
+2. Run `tests/build_koplugin.sh`.
+3. Connect the Kindle over USB and copy `demo/koreader/zenvegua.koplugin/` to
+   `/mnt/us/koreader/plugins/` on the device. Eject it safely.
+4. Restart KOReader and open the demo from **More tools**.
+
+If the plugin fails on the device, check `koreader/crash.log` on the Kindle.
+
+### Offline checks (no KOReader needed)
+
+```sh
+lua5.1 tests/koplugin_smoke.lua          # plugin control flow with stubbed KOReader modules
+lua5.1 tests/dump_koreader.lua           # real backend output as a grayscale PGM
+convert tests/out/koreader_gradients_linear.pgm -scale 300% view.png
+```
+
 ## Tests
 
 Run from the repository root:
 
 ```sh
-lua5.1 tests/lint.lua      # Lua 5.1 subset and platform-neutrality check
-lua5.1 tests/unit.lua      # unit tests (also: luajit tests/unit.lua)
-lua5.1 tests/run.lua       # golden images (also: luajit tests/run.lua)
+lua5.1 tests/lint.lua          # Lua 5.1 subset and platform-neutrality check
+lua5.1 tests/unit.lua          # unit tests (also: luajit tests/unit.lua)
+lua5.1 tests/run.lua           # golden images (also: luajit tests/run.lua)
+lua5.1 tests/koplugin_smoke.lua  # KOReader plugin control flow, stubbed
 ```
 
 `tests/run.lua` renders `tests/svg/*.svg` to `tests/out/*.ppm` and compares each with
@@ -127,11 +224,14 @@ and ImageMagick's `convert`.
 ## Verified vs. not verified
 
 - Verified here: lint; 21 unit tests and 7 golden comparisons against rsvg-convert, all
-  passing under both Lua 5.1 and LuaJIT; the LÖVE demo loop under a stubbed `love` API.
-- Not verified: running the LÖVE demo in a real LÖVE window; LövePotion on hardware;
-  KOReader on a device. The KOReader backend is tested with a mock BlitBuffer
-  (`tests/mock_koreader.lua`). Specifically unverified: `Color8` narrowing for a 4bpp
-  screen, the Kindle framebuffer type, and `blitFromRotate`.
+  passing under both Lua 5.1 and LuaJIT; the LÖVE demo loop under a stubbed `love` API;
+  the KOReader plugin control flow under stubs (`tests/koplugin_smoke.lua`); the KOReader
+  emulator builds and loads the plugin with no warnings (run under Xvfb, log checked).
+- Not verified: the LÖVE demo in a real LÖVE window; LövePotion on hardware; the demo
+  on screen in the KOReader emulator (the menu was not driven); KOReader on a Kindle.
+  The KOReader backend is tested with a mock BlitBuffer (`tests/mock_koreader.lua`).
+  Specifically unverified: `Color8` narrowing for a 4bpp screen, the Kindle framebuffer
+  type, `blitFromRotate`, and e-ink refresh quality in mode `"ui"` vs `"fast"`.
 - LövePotion targets LÖVE 12, not 11. I did not find a LÖVE 11 branch, so the backend uses
   only the ImageData/Image subset that exists in both.
 
@@ -142,6 +242,10 @@ zenvegua/
   init.lua  xml.lua  util.lua  matrix.lua  color.lua  path.lua  flatten.lua
   stroke.lua  raster.lua  gradient.lua  scene.lua  render.lua  bindings.lua
   backend/love.lua  backend/koreader.lua
-tests/   run.lua unit.lua lint.lua mock_koreader.lua make_goldens.sh svg/ golden/
-demo/    main.lua conf.lua gauge.svg
+tests/   run.lua unit.lua lint.lua mock_koreader.lua koplugin_smoke.lua
+         dump_koreader.lua make_goldens.sh build_koplugin.sh svg/ golden/
+demo/
+  love/      main.lua conf.lua gauge.svg README.md    LÖVE demo
+  koreader/  zenvegua.koplugin/                       KOReader plugin (library copy made by build_koplugin.sh)
+koreader/                                     KOReader clone for the emulator (not part of the library)
 ```

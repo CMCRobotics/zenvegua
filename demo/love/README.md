@@ -6,4 +6,4 @@ and `doc:render()` re-rasterizes only when something changed.
 
 Run it from this folder, with `zenvegua/` copied or symlinked next to `main.lua`:
 
-    cp -r ../zenvegua .   &&   love .
+    cp -r ../../zenvegua .   &&   love .
