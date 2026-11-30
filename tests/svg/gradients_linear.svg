@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="200" height="200" viewBox="0 0 200 200">
+  <defs>
+    <linearGradient id="base">
+      <stop offset="0" stop-color="#f00"/>
+      <stop offset="1" stop-color="#00f"/>
+    </linearGradient>
+    <linearGradient id="pad" xlink:href="#base" x1="0" y1="0" x2="0.5" y2="0"/>
+    <linearGradient id="refl" xlink:href="#base" spreadMethod="reflect" x1="0" y1="0" x2="0.25" y2="0"/>
+    <linearGradient id="rep" x1="0" y1="0" x2="50" y2="0" gradientUnits="userSpaceOnUse" spreadMethod="repeat">
+      <stop offset="0" stop-color="#0f0"/>
+      <stop offset="0.5" stop-color="#000" stop-opacity="0.2"/>
+      <stop offset="1" stop-color="#0f0"/>
+    </linearGradient>
+    <linearGradient id="tr" xlink:href="#base" gradientTransform="rotate(45 0.5 0.5)"/>
+  </defs>
+  <rect width="200" height="200" fill="#fff"/>
+  <rect x="10" y="10" width="180" height="40" fill="url(#pad)"/>
+  <rect x="10" y="60" width="180" height="40" fill="url(#refl)"/>
+  <rect x="10" y="110" width="180" height="40" fill="url(#rep)"/>
+  <rect x="10" y="160" width="180" height="30" fill="url(#tr)"/>
+</svg>
