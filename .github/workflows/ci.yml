@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches: [develop, main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Lua 5.1 and LuaJIT
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends lua5.1 luajit
+
+      - name: Lint (Lua 5.1 subset, platform neutrality)
+        run: lua5.1 tests/lint.lua
+
+      - name: Unit tests (Lua 5.1)
+        run: lua5.1 tests/unit.lua
+
+      - name: Unit tests (LuaJIT)
+        run: luajit tests/unit.lua
+
+      - name: Golden image tests (Lua 5.1)
+        run: lua5.1 tests/run.lua
+
+      - name: Golden image tests (LuaJIT)
+        run: luajit tests/run.lua
+
+      - name: Build KOReader plugin
+        run: tests/build_koplugin.sh
+
+      - name: KOReader plugin smoke test (Lua 5.1)
+        run: lua5.1 tests/koplugin_smoke.lua
+
+      - name: KOReader plugin smoke test (LuaJIT)
+        run: luajit tests/koplugin_smoke.lua
+
+      - name: LÖVE demo stub test (Lua 5.1)
+        run: lua5.1 tests/love_stub.lua
+
+      - name: LÖVE demo stub test (LuaJIT)
+        run: luajit tests/love_stub.lua
+
+  # Manual only: builds the KOReader emulator from source (long build, large clone)
+  # and checks that the zenvegua plugin loads. Start it from the Actions tab
+  # ("Run workflow") or with: gh workflow run ci.yml
+  koreader-emulator:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install KOReader build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends autoconf automake build-essential \
+            ca-certificates cmake gcc-multilib gettext git libtool libtool-bin \
+            nasm ninja-build patch pkg-config unzip wget xvfb \
+            libegl-dev libwayland-dev libxkbcommon-dev libx11-dev libxcursor-dev \
+            libxext-dev libxi-dev libxrandr-dev libxss-dev libxtst-dev
+
+      - name: Install Meson in a virtualenv
+        run: |
+          python3 -m venv "$HOME/meson"
+          "$HOME/meson/bin/pip" install -q meson
+          echo "$HOME/meson/bin" >> "$GITHUB_PATH"
+
+      - name: Clone KOReader
+        run: git clone --depth 1 https://github.com/koreader/koreader.git koreader
+
+      - name: Build KOReader emulator
+        working-directory: koreader
+        run: ./kodev build
+
+      - name: Install zenvegua plugin
+        run: |
+          tests/build_koplugin.sh
+          cp -r demo/koreader/zenvegua.koplugin koreader/plugins/
+
+      - name: Start emulator on a virtual display and check the plugin loads
+        working-directory: koreader
+        run: |
+          set +e
+          timeout 60 xvfb-run -a -s "-screen 0 1280x1024x24" ./kodev run > emulator.log 2>&1
+          status=$?
+          set -e
+          # timeout(1) exits 124 when it stops the emulator, which is the expected end
+          if [ "$status" -ne 124 ] && [ "$status" -ne 0 ]; then
+            echo "emulator exited with $status"; tail -50 emulator.log; exit 1
+          fi
+          grep -q "Plugin loaded zenvegua" emulator.log || { echo "zenvegua plugin did not load"; tail -50 emulator.log; exit 1; }
+          echo "zenvegua plugin loaded in the emulator"
+
+      - name: Upload emulator log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-log
+          path: koreader/emulator.log
+          if-no-files-found: ignore
