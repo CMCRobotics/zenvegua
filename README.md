@@ -78,7 +78,7 @@ local buf, changed = doc:render()
 
 ## Backends
 
-### LÖVE 11 / LövePotion
+### LÖVE 12 / LövePotion (primary), LÖVE 11 (secondary)
 
 ```lua
 local lovebk = require("zenvegua.backend.love")
@@ -88,9 +88,11 @@ if changed then view:update(buf) end                 -- creates ImageData + Imag
 view:draw(0, 0, 1)
 ```
 
-Uses only `love.image.newImageData(w, h, "rgba8", string)`, `love.graphics.newImage`, and
-`Image:replacePixels`. LövePotion's current release is based on LÖVE 12 and embeds plain
-Lua 5.1 (not LuaJIT), so it is not a drop-in LÖVE 11 target. See "Verified" below.
+Uses `love.image.newImageData(w, h, "rgba8", string)`, then `love.graphics.newTexture`
+(LÖVE 12) or `love.graphics.newImage` (LÖVE 11, which 12 renamed and still forwards), and
+`replacePixels` on the result. LövePotion's homepage lists LÖVE 12.0 as the supported version, and
+LövePotion embeds plain Lua 5.1 (not LuaJIT). The demo was written against the LÖVE 11 API
+and should also run on 12; see "Verified" below for what has and hasn't been checked.
 
 See `demo/love/` for an animated gauge.
 
@@ -232,8 +234,10 @@ and ImageMagick's `convert`.
   The KOReader backend is tested with a mock BlitBuffer (`tests/mock_koreader.lua`).
   Specifically unverified: `Color8` narrowing for a 4bpp screen, the Kindle framebuffer
   type, `blitFromRotate`, and e-ink refresh quality in mode `"ui"` vs `"fast"`.
-- LövePotion targets LÖVE 12, not 11. I did not find a LÖVE 11 branch, so the backend uses
-  only the ImageData/Image subset that exists in both.
+- Target versions: LövePotion's homepage lists LÖVE 12.0, and its source (checked on
+  `main`) implements the `love.image`/`ImageData` API the backend uses. The LÖVE 11 API
+  is what the demo was written against. LÖVE 12 compatibility of the backend and demo
+  has not been run on a device or emulator.
 
 ## Layout
 
