@@ -94,7 +94,9 @@ Uses `love.image.newImageData(w, h, "rgba8", string)`, then `love.graphics.newTe
 LövePotion embeds plain Lua 5.1 (not LuaJIT). The demo was written against the LÖVE 11 API
 and should also run on 12; see "Verified" below for what has and hasn't been checked.
 
-See `demo/love/` for an animated gauge.
+See `demo/love/` for an animated gauge. The demo folder holds a symlink to `zenvegua/`,
+which Windows checkouts don't resolve; on Windows, copy the library into `demo/love/`
+instead (see that folder's README).
 
 ### KOReader
 
