@@ -1,7 +1,7 @@
 -- zenvegua demo plugin for KOReader.
 -- Adds "zenvegua: gauge demo" to the main menu (More tools). It animates an SVG gauge
--- rendered by zenvegua and dithered to 16 gray levels, refreshing only the changed region.
--- Tap the screen to close.
+-- rendered by zenvegua and dithered to 16 gray levels with partial region refresh.
+-- Long press to close.
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local UIManager = require("ui/uimanager")
@@ -24,7 +24,7 @@ function Demo:init()
   local screen = Device.screen:getSize()
   self.dimen = Geom:new{ x = 0, y = 0, w = screen.w, h = screen.h }
   self.ges_events = {
-    TapClose = { GestureRange:new{ ges = "tap", range = self.dimen } },
+    HoldClose = { GestureRange:new{ ges = "hold", range = self.dimen } },
   }
 
   local f = assert(io.open(plugin_dir .. "gauge.svg", "rb"))
@@ -37,6 +37,7 @@ function Demo:init()
   end)
   self.state = { angle = -120 }
   self.frame = 0
+  self.prev_region = nil
 
   local buf, changed = self.doc:render()
   self.view = ko.new(self.doc, { mode = "ui" })
@@ -65,11 +66,21 @@ function Demo:tick()
   local buf, changed = self.doc:render()
   if changed then
     local r = self.view:update(buf, changed)
+    -- Union with previous region to erase old dial position
+    local region = r
+    if self.prev_region then
+      local x1 = math.min(r.x, self.prev_region.x)
+      local y1 = math.min(r.y, self.prev_region.y)
+      local x2 = math.max(r.x + r.w, self.prev_region.x + self.prev_region.w)
+      local y2 = math.max(r.y + r.h, self.prev_region.y + self.prev_region.h)
+      region = { x = x1, y = y1, w = x2 - x1, h = y2 - y1 }
+    end
+    self.prev_region = region
     UIManager:setDirty(self, self.view.mode, Geom:new{
-      x = self.dimen.x + self.ox + r.x,
-      y = self.dimen.y + self.oy + r.y,
-      w = r.w,
-      h = r.h,
+      x = self.dimen.x + self.ox + region.x,
+      y = self.dimen.y + self.oy + region.y,
+      w = region.w,
+      h = region.h,
     })
   end
 
@@ -82,7 +93,7 @@ function Demo:onShow()
   self:tick()
 end
 
-function Demo:onTapClose()
+function Demo:onHoldClose()
   self.closed = true
   UIManager:close(self)
   return true
