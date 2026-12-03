@@ -259,13 +259,14 @@ local function draw_text(doc, node, m, inh, buf)
   local y = util.num(node.attrs.y) or 0
   local font_size = util.num(inh["font-size"]) or font.height
 
-  -- Get text color from fill
+  -- Get text color from fill (stroked outlines use fill color)
   local fill_alpha = util.opacity(inh["fill-opacity"])
   local paint = with_alpha(resolve_paint(doc, inh.fill, inh, m, nil), fill_alpha)
   if not paint then return end
 
   -- Calculate scale from font size
   local font_scale = font_size / font.height
+  local stroke_width = 0.6 * font_scale  -- Scale stroke width with font size
 
   -- Render each character
   local px = x
@@ -284,9 +285,14 @@ local function draw_text(doc, node, m, inh, buf)
         char_m = matrix.mul(char_m, matrix.translate(px, y))
         char_m = matrix.mul(m, char_m)
 
-        -- Render glyph as filled path
+        -- Render glyph as stroked outline (not filled)
+        local outline = stroke.stroke(polys, stroke_width, {
+          join = "round",
+          cap = "round",
+          miterlimit = 4,
+        })
         local dev = {}
-        for j, pl in ipairs(polys) do dev[j] = transform_flat(pl.pts, char_m) end
+        for j, p in ipairs(outline) do dev[j] = transform_flat(p, char_m) end
         raster.fill(buf, dev, false, paint)
       end
       px = px + g.width * font_scale
