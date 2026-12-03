@@ -20,19 +20,22 @@ changes, not every frame.
 
 - Elements: `svg` (viewBox, width, height, preserveAspectRatio), `g`, `path`, `rect`
   (with rx/ry), `circle`, `ellipse`, `line`, `polyline`, `polygon`, `defs`, `use`,
-  `linearGradient`, `radialGradient`, `stop`.
+  `linearGradient`, `radialGradient`, `stop`, `text`, `tspan`.
 - Path data: all commands, absolute and relative (`M L H V C S Q T A Z`).
 - `transform`: matrix, translate, scale, rotate (optional centre), skewX, skewY.
 - Styles: `fill`, `stroke`, `stroke-width`, `opacity`, `fill-opacity`, `stroke-opacity`,
   `fill-rule` (nonzero/evenodd), `stroke-linejoin` (miter/bevel/round),
   `stroke-linecap` (butt/square/round), `inherit`, both as attributes and `style=""`.
+- Text: `<text>` and `<tspan>` elements with `x`, `y`, `font-size` attributes; ASCII
+  glyphs rendered as vector paths; text content is dynamic via bindings.
 - Colours: `#rgb`, `#rrggbb`, `rgb()`, `rgba()`, named colours, `currentColor`.
 - Gradients: `gradientUnits` (objectBoundingBox default, userSpaceOnUse),
   `gradientTransform`, `spreadMethod` (pad, reflect, repeat), `href`/`xlink:href`
   inheritance for attributes and stops, and a focal point (`fx`, `fy`).
 
-**Out of scope:** text, filters, masks, clipPath, patterns, markers, CSS stylesheets,
-SMIL animation, images inside SVG, dash arrays.
+**Out of scope:** filters, masks, clipPath, patterns, markers, CSS stylesheets,
+SMIL animation, images inside SVG, dash arrays, complex text layout (bidirectional,
+kerning, ligatures).
 
 ## Usage (core)
 
@@ -63,16 +66,23 @@ Settable properties:
   parent's coordinate space.
 - `fill`, `stroke`: colour string or `{r,g,b,a}` (0..1). `"none"` removes the paint.
 - `opacity`, `fill-opacity`, `stroke-opacity`, `stroke-width`: numbers.
+- On `<text>` / `<tspan>` ids only: `text` (the string content of the element).
 - On `<stop>` ids only: `stop-color`, `stop-opacity`, `offset`.
 
 Overrides are applied to the original parsed data each time, so repeated `set` calls
 never accumulate error (`tests/unit.lua` checks this).
 
-Example (rotating needle):
+Examples:
 
 ```lua
+-- Rotating needle
 doc:bind("needle", "transform", function(s) return { rotate = { s.angle, 100, 100 } } end)
 doc:update({ angle = 30 })
+local buf, changed = doc:render()
+
+-- Dynamic text
+doc:bind("label", "text", function(s) return "Value: " .. s.value end)
+doc:update({ value = 42 })
 local buf, changed = doc:render()
 ```
 

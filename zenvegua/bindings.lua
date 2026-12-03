@@ -9,9 +9,10 @@ local M = {}
 local SETTABLE = {
   transform = true, fill = true, stroke = true, opacity = true,
   ["fill-opacity"] = true, ["stroke-opacity"] = true, ["stroke-width"] = true,
-  ["stop-color"] = true, ["stop-opacity"] = true, offset = true,
+  ["stop-color"] = true, ["stop-opacity"] = true, offset = true, text = true,
 }
 local STOP_ONLY = { ["stop-color"] = true, ["stop-opacity"] = true, offset = true }
+local TEXT_ONLY = { text = true }
 
 local function node_of(self, id)
   local node = self.ids[id]
@@ -26,14 +27,22 @@ local function check_prop(node, id, prop)
   if STOP_ONLY[prop] and node.tag ~= "stop" then
     error("zenvegua: '" .. prop .. "' applies only to <stop> (id '" .. tostring(id) .. "')", 3)
   end
+  if TEXT_ONLY[prop] and node.tag ~= "text" and node.tag ~= "tspan" then
+    error("zenvegua: '" .. prop .. "' applies only to <text>/<tspan> (id '" .. tostring(id) .. "')", 3)
+  end
 end
 
 -- set(id, prop, value): value nil removes the override. A no-op if nothing changed.
 function M.set(self, id, prop, value)
   local node = node_of(self, id)
   check_prop(node, id, prop)
-  if util.deepeq(node.overrides[prop], value) then return end
-  node.overrides[prop] = util.copy(value)
+  if prop == "text" then
+    if util.deepeq(node.text, value) then return end
+    node.text = value or ""
+  else
+    if util.deepeq(node.overrides[prop], value) then return end
+    node.overrides[prop] = util.copy(value)
+  end
   self.dirty = true
 end
 
@@ -43,6 +52,7 @@ function M.get(self, id, prop)
   local o = node.overrides[prop]
   if o ~= nil then return util.copy(o) end
   if prop == "transform" then return node.attrs.transform end
+  if prop == "text" then return node.text end
   return node.props[prop]
 end
 

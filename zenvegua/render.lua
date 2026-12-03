@@ -7,6 +7,7 @@ local raster = require("zenvegua.raster")
 local color = require("zenvegua.color")
 local gradient = require("zenvegua.gradient")
 local util = require("zenvegua.util")
+local font = require("zenvegua.font")
 
 local M = {}
 
@@ -15,7 +16,7 @@ local SKIP = {
   defs = true, symbol = true, clipPath = true, mask = true, pattern = true,
   marker = true, linearGradient = true, radialGradient = true, style = true,
   title = true, desc = true, metadata = true, filter = true, stop = true,
-  text = true, script = true,
+  script = true,
 }
 
 local SHAPES = {
@@ -249,6 +250,50 @@ local function draw_shape(doc, node, m, inh, buf)
   end
 end
 
+local function draw_text(doc, node, m, inh, buf)
+  local text = node.text or ""
+  if text == "" then return end
+
+  -- Get text position from x/y attributes
+  local x = util.num(node.attrs.x) or 0
+  local y = util.num(node.attrs.y) or 0
+  local font_size = util.num(inh["font-size"]) or font.height
+
+  -- Get text color from fill
+  local fill_alpha = util.opacity(inh["fill-opacity"])
+  local paint = with_alpha(resolve_paint(doc, inh.fill, inh, m, nil), fill_alpha)
+  if not paint then return end
+
+  -- Calculate scale from font size
+  local font_scale = font_size / font.height
+
+  -- Render each character
+  local px = x
+  for i = 1, #text do
+    local char_code = string.byte(text, i)
+    local g = font.get(char_code)
+    if g then
+      -- Parse glyph path
+      local cmds = path.parse(g.path)
+      if cmds then
+        local polys = flatten.polylines(cmds, doc.tolerance / scale_of(m))
+
+        -- Build transformation: scale + translate to position
+        local char_m = matrix.identity()
+        char_m = matrix.mul(char_m, matrix.scale(font_scale, font_scale))
+        char_m = matrix.mul(char_m, matrix.translate(px, y))
+        char_m = matrix.mul(m, char_m)
+
+        -- Render glyph as filled path
+        local dev = {}
+        for j, pl in ipairs(polys) do dev[j] = transform_flat(pl.pts, char_m) end
+        raster.fill(buf, dev, false, paint)
+      end
+      px = px + g.width * font_scale
+    end
+  end
+end
+
 local draw
 
 local function content(doc, node, m, inh, buf, depth)
@@ -269,6 +314,8 @@ local function content(doc, node, m, inh, buf, depth)
         util.length(node.attrs.y, doc.vbh, 0)))
       draw(doc, target, mm, inh, buf, depth + 1)
     end
+  elseif t == "text" or t == "tspan" then
+    draw_text(doc, node, m, inh, buf)
   elseif SHAPES[t] then
     draw_shape(doc, node, m, inh, buf)
   end
