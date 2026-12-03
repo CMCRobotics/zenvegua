@@ -38,7 +38,7 @@ function Demo:init()
     return { rotate = { s.angle, 100, 100 } }
   end)
   self.state = { angle = -120 }
-  self.font = Font:getFace("cjkbig")  -- Create font for text rendering
+  self.font = Font:getFace("infont", 16)  -- Create font for text rendering (size 16)
   self.frame = 0
   self.prev_region = nil
 
