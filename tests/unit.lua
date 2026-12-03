@@ -307,24 +307,5 @@ test("util: deepeq and copy", function()
   eq(util.deepeq(a, b), false)
 end)
 
-test("text: renders with font glyphs", function()
-  local svg = '<svg viewBox="0 0 100 20"><text x="0" y="10" fill="black">Hi</text></svg>'
-  local doc = zv.load(svg)
-  local buf, changed = doc:render()
-  eq(buf.w, 100)
-  eq(buf.h, 20)
-  eq(changed ~= nil, true)  -- should have rendered something
-end)
-
-test("text: binding updates content", function()
-  local svg = '<svg><text id="t" x="0" y="10" fill="black">old</text></svg>'
-  local doc = zv.load(svg)
-  doc:bind("t", "text", function(s) return s.text_val end)
-  doc:update({ text_val = "new" })
-  eq(doc:get("t", "text"), "new")
-  local buf, changed = doc:render()
-  eq(changed ~= nil, true)  -- should be dirty
-end)
-
 print(string.format("\n%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

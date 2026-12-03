@@ -31,7 +31,6 @@ local function wrap(x, doc, parent)
     parent = parent,
     id = attrs.id,
     orig_transform = matrix.parse(attrs.transform),
-    text = x.text,  -- preserve text content for text/tspan elements
   }
   if node.id then doc.ids[node.id] = node end
   for _, c in ipairs(x.children) do

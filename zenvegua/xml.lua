@@ -69,29 +69,8 @@ function M.parse(src)
 
   while true do
     local lt = src:find("<", pos, true)
-    if not lt then
-      -- Remaining text after last tag
-      local remaining = src:sub(pos)
-      if remaining:match("%S") then
-        local top = stack[#stack]
-        if top.tag == "text" or top.tag == "tspan" then
-          local text = remaining:gsub("^%s+", ""):gsub("%s+$", "")
-          if text ~= "" then
-            top.text = (top.text or "") .. text
-          end
-        end
-      end
-      break
-    end
+    if not lt then break end
     local top = stack[#stack]
-
-    -- Capture text content in text/tspan elements
-    if top and (top.tag == "text" or top.tag == "tspan") and pos < lt then
-      local text = src:sub(pos, lt - 1):gsub("^%s+", ""):gsub("%s+$", "")
-      if text ~= "" then
-        top.text = (top.text or "") .. text
-      end
-    end
 
     if src:sub(lt, lt + 3) == "<!--" then
       local e = src:find("-->", lt + 4, true)
