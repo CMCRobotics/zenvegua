@@ -18,11 +18,6 @@ function love.load()
   doc:bind("glow_mid", "offset", function(s)
     return s.pulse
   end)
-  -- Dynamic text: show the gauge value as a percentage
-  doc:bind("gauge_value", "text", function(s)
-    local pct = math.floor((s.angle + 120) / 240 * 100)
-    return pct .. "%"
-  end)
 
   view = lovebk.new(doc, { bg = { 1, 1, 1 } })
 end

@@ -43,6 +43,7 @@ function M.get(self, id, prop)
   local o = node.overrides[prop]
   if o ~= nil then return util.copy(o) end
   if prop == "transform" then return node.attrs.transform end
+  if prop == "text" then return node.text end  -- read-only; text rendering is backend-specific
   return node.props[prop]
 end
 
