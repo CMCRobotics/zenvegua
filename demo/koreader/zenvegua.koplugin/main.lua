@@ -1,6 +1,7 @@
 -- zenvegua demo plugin for KOReader.
 -- Adds "zenvegua: gauge demo" to the main menu (More tools). It animates an SVG gauge
 -- rendered by zenvegua and dithered to 16 gray levels with partial region refresh.
+-- Text is rendered using KOReader's native text capabilities.
 -- Long press to close.
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local InputContainer = require("ui/widget/container/inputcontainer")
@@ -8,6 +9,7 @@ local UIManager = require("ui/uimanager")
 local GestureRange = require("ui/gesturerange")
 local Geom = require("ui/geometry")
 local Device = require("device")
+local Font = require("ui/font")
 
 -- Make the bundled zenvegua/ folder requirable from this plugin's directory.
 local plugin_dir = debug.getinfo(1, "S").source:match("^@(.*/)") or "./"
@@ -35,11 +37,8 @@ function Demo:init()
   self.doc:bind("needle", "transform", function(s)
     return { rotate = { s.angle, 100, 100 } }
   end)
-  self.doc:bind("gauge_value", "text", function(s)
-    local pct = math.floor((s.angle + 120) / 240 * 100)
-    return pct .. "%"
-  end)
   self.state = { angle = -120 }
+  self.font = Font:getFace("cjkbig")  -- Create font for text rendering
   self.frame = 0
   self.prev_region = nil
 
@@ -57,6 +56,26 @@ function Demo:paintTo(bb, x, y)
   local BB = self.view.BB
   bb:paintRect(x, y, self.dimen.w, self.dimen.h, BB.COLOR_WHITE)
   bb:blitFrom(self.view.bb, x + self.ox, y + self.oy, 0, 0, self.zen_w, self.zen_h)
+
+  -- Render text using KOReader's native text capabilities
+  local text_node = self.doc.ids["value_text"]
+  if text_node then
+    -- Calculate percentage from needle angle
+    local pct = math.floor((self.state.angle + 120) / 240 * 100)
+    local text = pct .. "%"
+
+    -- Position: from SVG (centered at x=100)
+    local text_x = tonumber(text_node.attrs.x) or 100
+    local text_y = tonumber(text_node.attrs.y) or 130
+
+    -- Convert to screen coordinates (add offsets and center horizontally)
+    local width = self.font:getWidth(text)
+    local px = x + self.ox + (text_x - width / 2)
+    local py = y + self.oy + text_y
+
+    -- Render text to BlitBuffer
+    bb:renderUtf8Text(px, py, self.font, text, BB.COLOR_BLACK)
+  end
 end
 
 -- One animation step: update bindings, re-render only if something changed,
@@ -79,6 +98,8 @@ function Demo:tick()
       local y2 = math.max(r.y + r.h, self.prev_region.y + self.prev_region.h)
       region = { x = x1, y = y1, w = x2 - x1, h = y2 - y1 }
     end
+    -- Expand region to include text area (for percentage display)
+    region.h = math.max(region.h, 150)
     self.prev_region = region
     UIManager:setDirty(self, self.view.mode, Geom:new{
       x = self.dimen.x + self.ox + region.x,
