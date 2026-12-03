@@ -1,13 +1,37 @@
-# zenvegua LÖVE demo
+# zenvegua LÖVE demos
 
-Animates a gauge: a rotating needle (a binding on `transform`) and a pulsing gradient
-stop (a binding on `offset`). Each frame, `doc:update(state)` pushes only changed values,
-and `doc:render()` re-rasterizes only when something changed.
+## Gauge demo (`main.lua`)
 
-`zenvegua/` must sit next to `main.lua`. This folder already contains a symlink to the
-library at `../../zenvegua`, so on Linux and macOS you can run it directly:
+Animates a gauge with:
+- Rotating needle (binding on `transform`)
+- Pulsing gradient stop (binding on `offset`)
+- **Dynamic text display** (binding on `text`) showing the gauge value as a percentage
 
-    cd demo/love   &&   love .
+Each frame, `doc:update(state)` pushes only changed values, and `doc:render()` 
+re-rasterizes only when something changed.
+
+Run it:
+
+    cd demo/love   &&   love . main.lua
+
+Or simply `love .` if `conf.lua` is configured to load it.
+
+## Text demo (`text_demo_main.lua`)
+
+Showcases dynamic text rendering with:
+- Value display showing a sine-wave number
+- Frame counter
+- Status indicator with pulsing color
+- Demonstrates multiple text bindings updating each frame
+
+Run it:
+
+    cd demo/love   &&   love . text_demo_main.lua
+
+## Setup
+
+`zenvegua/` must sit next to these files. The folder already contains a symlink to the
+library at `../../zenvegua`, so on Linux and macOS you can run either demo directly.
 
 **Windows:** Git checks symlinks out as plain text files unless symlink support is enabled,
 so `zenvegua` won't resolve. Either enable symlinks (`git config core.symlinks true` and

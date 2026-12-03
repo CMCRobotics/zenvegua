@@ -35,6 +35,10 @@ function Demo:init()
   self.doc:bind("needle", "transform", function(s)
     return { rotate = { s.angle, 100, 100 } }
   end)
+  self.doc:bind("gauge_value", "text", function(s)
+    local pct = math.floor((s.angle + 120) / 240 * 100)
+    return pct .. "%"
+  end)
   self.state = { angle = -120 }
   self.frame = 0
   self.prev_region = nil
