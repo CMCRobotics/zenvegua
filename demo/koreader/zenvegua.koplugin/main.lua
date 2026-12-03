@@ -64,14 +64,18 @@ function Demo:paintTo(bb, x, y)
     local pct = math.floor((self.state.angle + 120) / 240 * 100)
     local text = pct .. "%"
 
-    -- Position: from SVG (centered at x=100)
+    -- Position: from SVG (200x200 viewBox) scaled to rendered gauge size
     local text_x = tonumber(text_node.attrs.x) or 100
     local text_y = tonumber(text_node.attrs.y) or 130
 
+    -- Scale SVG coordinates to rendered gauge size
+    local scale_x = self.zen_w / 200
+    local scale_y = self.zen_h / 200
+
     -- Convert to screen coordinates (add offsets and center horizontally)
     local width = self.font:getWidth(text)
-    local px = x + self.ox + (text_x - width / 2)
-    local py = y + self.oy + text_y
+    local px = x + self.ox + (text_x * scale_x) - width / 2
+    local py = y + self.oy + (text_y * scale_y)
 
     -- Render text to BlitBuffer
     bb:renderUtf8Text(px, py, self.font, text, BB.COLOR_BLACK)
