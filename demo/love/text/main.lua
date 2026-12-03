@@ -8,7 +8,7 @@ local state = { t = 0, frame = 0, angle = 0 }
 
 function love.load()
   love.graphics.setDefaultFilter("linear", "linear")
-  doc = zv.load(love.filesystem.read("text_demo.svg"), { tolerance = 0.2 })
+  doc = zv.load(love.filesystem.read("text_demo.svg"), { tolerance = 0.2 })  -- file is in this directory
 
   -- Value label: shows a sine-based number with one decimal place
   doc:bind("value_label", "text", function(s)
