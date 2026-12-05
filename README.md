@@ -46,6 +46,18 @@ local buf, changed = doc:render()   -- buf: premultiplied RGBA floats; changed: 
 `render()` re-rasterizes only when dirty. It returns the changed region, which backends
 use for partial refresh.
 
+The SVG's render size can be specified in `load()`:
+
+```lua
+local doc = zv.load(svg_string, { tolerance = 0.25, width = 240, height = 320 })
+```
+
+By default, the width and height come from the SVG's `width` and `height` attributes, or
+from the `viewBox` if those are absent. When a custom size is passed, it overrides both.
+
+The document can be resized later with `doc:resize(w, h)`, which recomputes the layout and
+marks the full image dirty for the next render:
+
 ## Binding API (all platforms)
 
 | call | meaning |
@@ -55,6 +67,7 @@ use for partial refresh.
 | `doc:bind(id, prop, fn)` | Register `fn(state)` to drive `prop`. |
 | `doc:update(state)` | Evaluate all bindings and call `set` only for changed values. |
 | `doc:render()` | Returns `buf, changed`. Re-rasterizes only if dirty. |
+| `doc:resize(w, h)` | Resize to a new render resolution. Clamps to >= 1 px, marks dirty, clears the buffer. KOReader backend allocates its BlitBuffer from `doc.width/height`, so its view must be recreated after a resize. The LÖVE backend already copes: `replacePixels` fails and a new texture is created. Memory note: buffers are ~64 bytes per pixel. |
 
 Settable properties:
 
@@ -95,7 +108,19 @@ Uses `love.image.newImageData(w, h, "rgba8", string)`, then `love.graphics.newTe
 LövePotion embeds plain Lua 5.1 (not LuaJIT). The demo was written against the LÖVE 11 API
 and should also run on 12; see "Verified" below for what has and hasn't been checked.
 
-See `demo/love/` for an animated gauge. The demo folder holds a symlink to `zenvegua/`,
+**Screen fitting approach** (for responsive layouts):
+
+To fit an SVG into any screen size and aspect ratio:
+
+1. Get the safe area (or fallback to window size) with `love.window.getSafeArea()`.
+2. Fit the viewBox into it ("meet"): scale `k = min(sw/vbw, sh/vbh)`, then centre.
+3. Compute render resolution: `res = min(dpi_scale, sqrt(MAX_PIXELS / (dw*dh)))`, with
+   `MAX_PIXELS` capping the buffer (e.g. 600×600). Call `doc:resize(dw*res, dh*res)` to
+   render at that resolution.
+4. Store screen offset and draw scale so text and graphics share the same coordinate mapping.
+5. Use `love.resize` callback to recompute the layout when the window is resized.
+
+See `demo/love/gauge/` for a complete example. The demo folder holds a symlink to `zenvegua/`,
 which Windows checkouts don't resolve; on Windows, copy the library into `demo/love/`
 instead (see that folder's README).
 
@@ -228,19 +253,19 @@ and ImageMagick's `convert`.
 
 ## Verified vs. not verified
 
-- Verified here: lint; 21 unit tests and 7 golden comparisons against rsvg-convert, all
-  passing under both Lua 5.1 and LuaJIT; the LÖVE demo loop under a stubbed `love` API;
-  the KOReader plugin control flow under stubs (`tests/koplugin_smoke.lua`); the KOReader
-  emulator builds and loads the plugin with no warnings (run under Xvfb, log checked).
-- Not verified: the LÖVE demo in a real LÖVE window; LövePotion on hardware; the demo
-  on screen in the KOReader emulator (the menu was not driven); KOReader on a Kindle.
-  The KOReader backend is tested with a mock BlitBuffer (`tests/mock_koreader.lua`).
-  Specifically unverified: `Color8` narrowing for a 4bpp screen, the Kindle framebuffer
-  type, `blitFromRotate`, and e-ink refresh quality in mode `"ui"` vs `"fast"`.
-- Target versions: LövePotion's homepage lists LÖVE 12.0, and its source (checked on
-  `main`) implements the `love.image`/`ImageData` API the backend uses. The LÖVE 11 API
-  is what the demo was written against. LÖVE 12 compatibility of the backend and demo
-  has not been run on a device or emulator.
+- **Verified** (automated): lint; unit tests including resize; golden image comparisons
+  against rsvg-convert; LÖVE demo loop with both square (480×480) and portrait (400×850)
+  safe areas, under a stubbed `love` API; KOReader plugin control flow under stubs
+  (`tests/koplugin_smoke.lua`). All pass under both Lua 5.1 and LuaJIT.
+- **Not verified**: the LÖVE demo in a real LÖVE window (desktop or Android); LövePotion
+  on hardware; the demo in the KOReader emulator with actual display (menus not driven);
+  KOReader on a Kindle. The KOReader backend is tested with a mock BlitBuffer
+  (`tests/mock_koreader.lua`), not real KOReader modules. Specifically unverified: `Color8`
+  narrowing for a 4bpp screen, the Kindle framebuffer type, and e-ink refresh quality in
+  mode `"ui"` vs `"fast"`.
+- **Target versions**: LövePotion's homepage lists LÖVE 12.0, and its source implements
+  the `love.image`/`ImageData` API the backend uses. The LÖVE 11 API is what the demo was
+  written against. LÖVE 12 compatibility has not been run on a device or emulator.
 
 ## Layout
 

@@ -307,5 +307,47 @@ test("util: deepeq and copy", function()
   eq(util.deepeq(a, b), false)
 end)
 
+test("bindings: resize updates dimensions and marks full region dirty", function()
+  local doc = zv.load(SVG)
+  eq(doc.width, 40); eq(doc.height, 40)
+  local buf, changed = doc:render()
+  if not changed then error("first render should return full region") end
+  eq(changed.w, 40); eq(changed.h, 40)
+
+  -- Render again without changes should not have a changed region
+  local _, none = doc:render()
+  eq(none, nil, "no change on second render of same size")
+
+  -- Resize to a different size
+  doc:resize(80, 60)
+  eq(doc.width, 80, "width updated")
+  eq(doc.height, 60, "height updated")
+
+  -- Render after resize should return the full new region
+  buf, changed = doc:render()
+  if not changed then error("resize should mark full region dirty") end
+  eq(changed.x, 0); eq(changed.y, 0)
+  eq(changed.w, 80, "changed region width matches new size")
+  eq(changed.h, 60, "changed region height matches new size")
+
+  -- Render again without changes should not have a changed region
+  local _, none = doc:render()
+  eq(none, nil, "no change on second render of same size")
+
+  -- Resize to same size should be a no-op
+  doc:resize(80, 60)
+  eq(doc.width, 80); eq(doc.height, 60)
+
+  -- A shape at the viewBox centre should land at the new bitmap's centre
+  local shape_x, shape_y = 20, 20  -- center of viewBox
+  local vb = doc.vb
+  if vb then
+    local matrix = require("zenvegua.matrix")
+    local bitmap_x, bitmap_y = matrix.apply(doc.root_matrix, shape_x, shape_y)
+    near(bitmap_x, 40, 1e-6, "shape x at new bitmap centre")
+    near(bitmap_y, 30, 1e-6, "shape y at new bitmap centre")
+  end
+end)
+
 print(string.format("\n%d passed, %d failed", passed, failed))
 os.exit(failed == 0 and 0 or 1)

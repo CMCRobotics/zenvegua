@@ -19,5 +19,5 @@
   <circle cx="100" cy="100" r="6" fill="#222"/>
 
   <!-- Text: rendered by LÖVE backend, not by zenvegua core -->
-  <text id="value_text" x="100" y="130" font-size="12" fill="#333">0%</text>
+  <text id="value_text" x="100" y="130" font-size="12" fill="#333" text-anchor="middle">0%</text>
 </svg>

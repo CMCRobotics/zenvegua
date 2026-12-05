@@ -42,19 +42,26 @@ function Demo:init()
     return { rotate = { s.angle, 100, 100 } }
   end)
   self.state = { angle = -120 }
-  self.font = Font:getFace("infont", 16)  -- Create font for text rendering (size 16)
   self.frame = 0
+
+  -- Centre the gauge on screen, scaled to 70%/75% of screen for better visibility from start
+  local scale = math.min(0.7 * screen.w / self.doc.vbw, 0.75 * screen.h / self.doc.vbh)
+  self.zen_w = math.floor(self.doc.vbw * scale)
+  self.zen_h = math.floor(self.doc.vbh * scale)
+  self.ox = math.floor((screen.w - self.zen_w) / 2)
+  self.oy = math.floor((screen.h - self.zen_h) / 2)
+
+  -- Resize doc before ko.new so the BlitBuffer matches
+  if self.doc.resize then
+    self.doc:resize(self.zen_w, self.zen_h)
+  end
 
   local buf, changed = self.doc:render()
   self.view = ko.new(self.doc, { mode = "ui" })
   self.view:update(buf, changed)
 
-  -- Centre the gauge on screen, scaled to 70% of screen for better visibility from start
-  local scale = math.min(0.7 * screen.w / self.doc.width, 0.75 * screen.h / self.doc.height)
-  self.zen_w = math.floor(self.doc.width * scale)
-  self.zen_h = math.floor(self.doc.height * scale)
-  self.ox = math.floor((screen.w - self.zen_w) / 2)
-  self.oy = math.floor((screen.h - self.zen_h) / 2)
+  -- Create font for text rendering
+  self.font = Font:getFace("infont", 16)
 end
 
 function Demo:paintTo(bb, x, y)
@@ -71,9 +78,13 @@ function Demo:paintTo(bb, x, y)
     local text_x = tonumber(text_node.attrs.x) or 100
     local text_y = tonumber(text_node.attrs.y) or 130
 
-    -- Position relative to gauge (SVG coordinates, not scaled)
-    local px = x + self.ox + text_x - 15
-    local py = y + self.oy + text_y
+    -- Map SVG coordinates through root_matrix to doc coordinates, then scale to screen
+    local matrix = require("zenvegua.matrix")
+    local doc_x, doc_y = matrix.apply(self.doc.root_matrix, text_x, text_y)
+    local scale = self.zen_w / self.doc.width
+    -- Center text: renderUtf8Text with centerX=true handles centering
+    local px = x + self.ox + math.floor(doc_x * scale + 0.5)
+    local py = y + self.oy + math.floor(doc_y * scale + 0.5)
 
     RenderText:renderUtf8Text(bb, px, py, self.font, text, true, false, Blitbuffer.COLOR_BLACK)
   end
@@ -92,12 +103,12 @@ function Demo:tick()
     self.view:update(buf, changed)
   end
 
-  -- Always mark full gauge area + text as dirty (text updates every frame)
+  -- Mark gauge area as dirty. Text updates every frame but stays within the gauge bounds.
   UIManager:setDirty(self, self.view.mode, Geom:new{
     x = self.dimen.x + self.ox,
     y = self.dimen.y + self.oy,
     w = self.zen_w,
-    h = self.zen_h + 100,  -- +100 for text below gauge
+    h = self.zen_h,
   })
 
   if self.frame < FRAMES then

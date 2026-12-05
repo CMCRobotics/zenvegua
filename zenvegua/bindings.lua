@@ -77,4 +77,22 @@ function M.render(self)
   return buf, changed
 end
 
+-- resize(w, h): recomputes the document size and root_matrix for a new render resolution.
+-- Clamps to >= 1 px, marks the document dirty, and clears the buffer so the next render()
+-- returns the full region. KOReader backend allocates its BlitBuffer from doc.width/height,
+-- so its view must be recreated after a resize. The LÖVE backend already copes: replacePixels
+-- fails inside pcall and a new texture is created.
+-- Memory note: buffers are Lua tables of 4 floats per pixel, about 64 bytes per pixel.
+function M.resize(self, w, h)
+  local scene = require("zenvegua.scene")
+  w = math.max(1, math.floor(w + 0.5))
+  h = math.max(1, math.floor(h + 0.5))
+  if w == self.width and h == self.height then return end
+  self.width = w
+  self.height = h
+  self.root_matrix = scene.view_matrix(self.vb, w, h, self.par)
+  self.buffer = nil
+  self.dirty = true
+end
+
 return M

@@ -3,10 +3,58 @@
 -- The zenvegua folder must sit next to this file (copy or symlink it).
 local zv = require("zenvegua")
 local lovebk = require("zenvegua.backend.love")
+local matrix = require("zenvegua.matrix")
 
 local doc, view
 local state = { t = 0, angle = 0, pulse = 0.5 }
 local font
+local ox, oy, drawScale = 0, 0, 1
+local MAX_PIXELS = 600 * 600
+
+local function to_screen(x, y)
+  x, y = matrix.apply(doc.root_matrix, x, y)
+  return x * drawScale + ox, y * drawScale + oy
+end
+
+local function layout()
+  local sw, sh
+  local getSafeArea = love.window.getSafeArea
+  if getSafeArea then
+    sw, sh = getSafeArea()
+    if not sw or sw == 0 then
+      sw, sh = love.graphics.getWidth(), love.graphics.getHeight()
+    end
+  else
+    sw, sh = love.graphics.getWidth(), love.graphics.getHeight()
+  end
+
+  -- Fit viewBox into safe area ("meet"): k = min(sw/vbw, sh/vbh)
+  local k = math.min(sw / doc.vbw, sh / doc.vbh)
+  local dw = math.floor(doc.vbw * k)
+  local dh = math.floor(doc.vbh * k)
+
+  -- Render resolution: limited by MAX_PIXELS and DPI scale
+  local dpi = love.graphics.getDPIScale and love.graphics.getDPIScale() or 1
+  local res = math.min(dpi, math.sqrt(MAX_PIXELS / (dw * dh)))
+  local render_w = math.floor(dw * res)
+  local render_h = math.floor(dh * res)
+
+  if doc.resize then
+    doc:resize(render_w, render_h)
+  end
+
+  drawScale = dw / doc.width
+  ox = (sw - dw) / 2
+  oy = (sh - dh) / 2
+
+  -- Read font size from SVG text node, default 12
+  local text_node = doc.ids["value_text"]
+  local font_size = 12
+  if text_node and text_node.attrs["font-size"] then
+    font_size = tonumber(text_node.attrs["font-size"]) or 12
+  end
+  font = love.graphics.newFont(math.floor(font_size * k))
+end
 
 function love.load()
   love.graphics.setDefaultFilter("linear", "linear")
@@ -21,10 +69,14 @@ function love.load()
     return s.pulse
   end)
 
-  -- Create LÖVE font for text rendering
-  font = love.graphics.newFont(12)
-
+  layout()
   view = lovebk.new(doc, { bg = { 1, 1, 1 } })
+end
+
+function love.resize(w, h)
+  layout()
+  local buf, changed = doc:render()
+  if changed then view:update(buf) end
 end
 
 function love.update(dt)
@@ -39,19 +91,23 @@ end
 
 function love.draw()
   love.graphics.clear(1, 1, 1)
-  view:draw(0, 0, 2)
+  view:draw(ox, oy, drawScale)
 
   -- Render text using LÖVE's native text capabilities
-  -- Text node data is parsed by zenvegua but rendering is backend-specific
   local text_node = doc.ids["value_text"]
   if text_node and text_node.text then
     -- Calculate percentage from needle angle
     local pct = math.floor((state.angle + 120) / 240 * 100)
     local text = pct .. "%"
 
-    -- Position: scale from SVG to screen (accounting for view:draw scale of 2)
-    local x, y = tonumber(text_node.attrs.x) or 100, tonumber(text_node.attrs.y) or 130
-    x, y = x * 2 - font:getWidth(text) / 2, y * 2  -- center text
+    -- Position: transform SVG coordinates through root_matrix, then apply screen offset
+    local svg_x = tonumber(text_node.attrs.x) or 100
+    local svg_y = tonumber(text_node.attrs.y) or 130
+    local x, y = to_screen(svg_x, svg_y)
+
+    -- Center text horizontally (text-anchor="middle"), adjust y for top-of-line baseline
+    x = x - font:getWidth(text) / 2
+    y = y - font:getBaseline()
 
     love.graphics.setColor(0.2, 0.2, 0.2)  -- dark gray
     love.graphics.setFont(font)

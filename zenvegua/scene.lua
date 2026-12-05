@@ -63,6 +63,7 @@ function M.view_matrix(vb, W, H, par)
 end
 
 function M.build(xroot, opts)
+  opts = opts or {}
   local doc = {
     ids = {},
     tolerance = opts.tolerance or 0.25,
@@ -79,8 +80,12 @@ function M.build(xroot, opts)
     if #n == 4 and n[3] > 0 and n[4] > 0 then vb = n end
   end
 
-  local W = util.num(a.width)
-  local H = util.num(a.height)
+  -- Store viewBox and preserveAspectRatio for later resizing
+  doc.vb = vb
+  doc.par = a.preserveAspectRatio
+
+  local W = opts.width or util.num(a.width)
+  local H = opts.height or util.num(a.height)
   if vb then
     W = W or vb[3]
     H = H or vb[4]

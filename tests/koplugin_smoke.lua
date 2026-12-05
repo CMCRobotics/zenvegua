@@ -34,25 +34,39 @@ package.preload["device"] = function()
   return { screen = { getSize = function() return { w = 758, h = 1024 } end } }
 end
 
--- UIManager that records what the plugin asks for.
+-- Override UIManager to record what the plugin asks for and add scheduleIn
 local log = { shown = {}, dirty = {}, scheduled = {}, closed = {} }
+local orig_uimanager = package.preload["ui/uimanager"]
 package.preload["ui/uimanager"] = function()
-  return {
-    show = function(_, w) log.shown[#log.shown + 1] = w end,
-    close = function(_, w) log.closed[#log.closed + 1] = w end,
-    setDirty = function(_, w, mode, region)
-      log.dirty[#log.dirty + 1] = { w = w, mode = mode, region = region }
-    end,
-    scheduleIn = function(_, delay, fn) log.scheduled[#log.scheduled + 1] = fn end,
-  }
+  local UIManager = orig_uimanager()
+  UIManager.show = function(_, w) log.shown[#log.shown + 1] = w end
+  UIManager.close = function(_, w) log.closed[#log.closed + 1] = w end
+  UIManager.setDirty = function(_, w, mode, region)
+    log.dirty[#log.dirty + 1] = { w = w, mode = mode, region = region }
+  end
+  UIManager.scheduleIn = function(_, _delay, fn) log.scheduled[#log.scheduled + 1] = fn end
+  return UIManager
 end
 
--- Blitbuffer additions the plugin's paintTo relies on.
-local bb_mod = package.preload["ffi/blitbuffer"]
+-- Add COLOR_WHITE and COLOR_BLACK to BlitBuffer
+local orig_bb = package.preload["ffi/blitbuffer"]
 package.preload["ffi/blitbuffer"] = function()
-  local BB = bb_mod()
+  local BB = orig_bb()
   BB.COLOR_WHITE = BB.Color8(255)
+  BB.COLOR_BLACK = BB.Color8(0)
   return BB
+end
+
+-- Font and RenderText stubs for text rendering
+package.preload["ui/font"] = function()
+  return { getFace = function(_, _fam, _size) return { size = 16 } end }
+end
+
+package.preload["ui/rendertext"] = function()
+  return {
+    renderUtf8Text = function() end,
+    getTextWidth = function() return 20 end,
+  }
 end
 
 local Zen = dofile(plugin .. "main.lua")
@@ -96,10 +110,9 @@ screen_bb.blitFrom = function() end
 screen_bb.paintRect = function() end
 demo:paintTo(screen_bb, 0, 0)
 
--- 5. Tap closes the widget and stops the animation.
-demo:onTapClose()
-check(#log.closed == 1 and log.closed[1] == demo, "closed on tap")
-demo.closed = true
+-- 5. Hold gesture closes the widget and stops the animation.
+demo:onHoldClose()
+check(#log.closed == 1 and log.closed[1] == demo, "closed on hold")
 demo:tick()
 check(#log.scheduled == 0, "no more frames after close")
 

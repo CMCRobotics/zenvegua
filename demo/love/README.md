@@ -20,6 +20,9 @@ love gauge
 - **Pulsing gradient** — Uses `offset` binding to animate the gradient's middle stop
 - **Bindings API** — How to use `doc:bind()` and `doc:update()` for smooth animation
 - **Partial refresh** — Only the changed region (needle) is re-rendered each frame
+- **Responsive layout** — Fits the SVG viewBox into the window and resizes when the window is resized
+- **Dynamic rendering** — Uses `doc:resize()` to adjust render resolution based on the safe area and DPI
+- **Native text** — Demonstrates backend-specific text rendering via LÖVE's font API
 
 ## Files
 
