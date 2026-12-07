@@ -6,3 +6,6 @@
 /demo/koreader/zenvegua.koplugin/zenvegua/
 /demo/koreader/zenvegua.koplugin/gauge.svg
 *.love
+lutro_libretro.so
+LUTRO_*.md
+lutro_diagnostic.log
