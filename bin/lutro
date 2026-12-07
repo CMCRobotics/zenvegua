@@ -1,0 +1,54 @@
+#!/bin/bash
+# Convenience wrapper to run Zenvegua demos with Lutro in RetroArch
+# Automatically locates the Lutro core and launches the target
+# Usage: ./lutro [path_to_demo_or_main.lua]
+
+# Define common locations for the Lutro libretro core
+CORES=(
+    "/usr/lib/x86_64-linux-gnu/libretro/lutro_libretro.so"
+    "/usr/lib/libretro/lutro_libretro.so"
+    "$HOME/.config/retroarch/cores/lutro_libretro.so"
+    "/usr/local/lib/libretro/lutro_libretro.so"
+    "lutro_libretro.so"  # Local copy in current directory
+)
+
+CORE_PATH=""
+for core in "${CORES[@]}"; do
+    if [ -f "$core" ]; then
+        CORE_PATH="$core"
+        break
+    fi
+done
+
+# If core is not found in common paths, try to find it via find
+if [ -z "$CORE_PATH" ]; then
+    CORE_PATH=$(find /usr/lib -name "lutro_libretro.so" 2>/dev/null | head -n 1)
+fi
+
+# If still not found, try default name (might be in PATH)
+if [ -z "$CORE_PATH" ]; then
+    CORE_PATH="lutro_libretro.so"
+fi
+
+# Check if retroarch is installed
+if ! command -v retroarch &> /dev/null; then
+    echo "❌ Error: 'retroarch' is not installed or not in PATH."
+    echo "Please install it using: sudo apt install retroarch"
+    exit 1
+fi
+
+# Determine the target path (default to demo/lutro/main.lua if none provided)
+TARGET="${1:-demo/lutro/main.lua}"
+
+# If target is a directory, point to main.lua if it exists
+if [ -d "$TARGET" ] && [ -f "$TARGET/main.lua" ]; then
+    TARGET="$TARGET/main.lua"
+fi
+
+echo "🎮 Starting Lutro wrapper..."
+echo "📦 Core path: $CORE_PATH"
+echo "🎯 Target: $TARGET"
+echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+echo ""
+
+exec retroarch -L "$CORE_PATH" "$TARGET"

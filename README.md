@@ -5,6 +5,7 @@ A small, pure-Lua SVG renderer. The same core runs on:
 - **KOReader** (Kindle, LuaJIT)
 - **LÖVE 11** (desktop)
 - **LövePotion** (3DS / Switch / Wii U homebrew)
+- **Lutro** (RetroArch, Android, embedded systems)
 
 Clarity and correctness come before speed. Images are re-rendered only when state
 changes, not every frame.
@@ -123,6 +124,31 @@ To fit an SVG into any screen size and aspect ratio:
 See `demo/love/gauge/` for a complete example. The demo folder holds a symlink to `zenvegua/`,
 which Windows checkouts don't resolve; on Windows, copy the library into `demo/love/`
 instead (see that folder's README).
+
+### Lutro (libretro)
+
+Lutro is a libretro-based Lua game framework that implements a subset of the LÖVE 2D API.
+It runs as a core in RetroArch, extending Zenvegua to Android, embedded systems, and game
+consoles.
+
+```lua
+local lutrobk = require("zenvegua.backend.lutro")
+local view = lutrobk.new(doc, { bg = { 1, 1, 1 } })  -- bg optional; nil keeps alpha
+local buf, changed = doc:render()
+if changed then view:update(buf) end
+view:draw(0, 0, 1)
+```
+
+The Lutro backend uses `lutro.image.newImageData()` and `lutro.graphics.draw()`, mirroring
+the LÖVE backend pattern. It converts the RGBA float buffer to 8-bit format and handles
+texture updates efficiently via `replacePixels()` when available.
+
+**Running in RetroArch:**
+1. Place a Lutro core (libretro-lutro) in RetroArch's cores directory
+2. Load a ROM or create a launcher script that calls the Zenvegua backend
+3. Use `doc:bind()` and `doc:update()` to drive interactive graphics
+
+Lutro supports plain Lua 5.1, so it benefits from the same constraints as the core.
 
 ### KOReader
 
@@ -244,6 +270,7 @@ lua5.1 tests/lint.lua          # Lua 5.1 subset and platform-neutrality check
 lua5.1 tests/unit.lua          # unit tests (also: luajit tests/unit.lua)
 lua5.1 tests/run.lua           # golden images (also: luajit tests/run.lua)
 lua5.1 tests/koplugin_smoke.lua  # KOReader plugin control flow, stubbed
+lua5.1 tests/lutro_smoke.lua   # Lutro backend control flow, stubbed
 ```
 
 `tests/run.lua` renders `tests/svg/*.svg` to `tests/out/*.ppm` and compares each with
@@ -273,8 +300,8 @@ and ImageMagick's `convert`.
 zenvegua/
   init.lua  xml.lua  util.lua  matrix.lua  color.lua  path.lua  flatten.lua
   stroke.lua  raster.lua  gradient.lua  scene.lua  render.lua  bindings.lua
-  backend/love.lua  backend/koreader.lua
-tests/   run.lua unit.lua lint.lua mock_koreader.lua koplugin_smoke.lua
+  backend/love.lua  backend/koreader.lua  backend/lutro.lua
+tests/   run.lua unit.lua lint.lua mock_koreader.lua mock_lutro.lua koplugin_smoke.lua lutro_smoke.lua
          dump_koreader.lua make_goldens.sh build_koplugin.sh svg/ golden/
 demo/
   love/      main.lua conf.lua gauge.svg README.md    LÖVE demo
