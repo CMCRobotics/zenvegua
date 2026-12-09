@@ -1,0 +1,104 @@
+#!/bin/bash
+# Downloads the latest LövePotion (3DS) release and the latest Azahar AppImage (Linux)
+# into a tools directory, so the 3DS demo can be built and run in an emulator.
+#
+# Usage: ./bin/lovepotion-setup [--force]
+#   --force   re-download even if the files already exist
+#
+# Environment:
+#   ZENVEGUA_3DS_TOOLS  install directory (default: $HOME/.local/share/zenvegua-3ds)
+#
+# Requires: curl, jq, unzip
+
+set -euo pipefail
+
+LOVEPOTION_REPO="lovebrew/lovepotion"
+AZAHAR_REPO="azahar-emu/azahar"
+
+TOOLS_DIR="${ZENVEGUA_3DS_TOOLS:-$HOME/.local/share/zenvegua-3ds}"
+FORCE=0
+
+for arg in "$@"; do
+    case "$arg" in
+        --force) FORCE=1 ;;
+        -h|--help)
+            sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *) echo "Unknown option: $arg" >&2; exit 2 ;;
+    esac
+done
+
+for cmd in curl jq unzip; do
+    if ! command -v "$cmd" >/dev/null 2>&1; then
+        echo "error: '$cmd' is required but not installed" >&2
+        exit 1
+    fi
+done
+
+# Fetches the latest release JSON for a GitHub repo.
+latest_release() {
+    curl -fsSL -H "Accept: application/vnd.github+json" \
+        "https://api.github.com/repos/$1/releases/latest"
+}
+
+# Downloads URL to DEST unless DEST already exists (or --force is given).
+download() {
+    local url="$1" dest="$2"
+    if [ -e "$dest" ] && [ "$FORCE" -eq 0 ]; then
+        echo "  already present: $dest (use --force to re-download)"
+        return 0
+    fi
+    echo "  downloading: $url"
+    curl -fsSL -o "$dest.part" "$url"
+    mv -f "$dest.part" "$dest"
+}
+
+mkdir -p "$TOOLS_DIR/lovepotion" "$TOOLS_DIR/azahar"
+
+# --- LövePotion (3DS build) -------------------------------------------------
+echo "LövePotion ($LOVEPOTION_REPO):"
+lp_json="$(latest_release "$LOVEPOTION_REPO")"
+lp_tag="$(jq -r '.tag_name' <<<"$lp_json")"
+lp_url="$(jq -r '.assets[] | select(.name | test("^Nintendo\\.3DS-.*\\.zip$")) | .browser_download_url' <<<"$lp_json" | head -n 1)"
+
+if [ -z "$lp_url" ] || [ "$lp_url" = "null" ]; then
+    echo "error: no Nintendo.3DS zip found in LövePotion release $lp_tag" >&2
+    exit 1
+fi
+
+lp_zip="$TOOLS_DIR/lovepotion/$(basename "$lp_url")"
+echo "  latest: $lp_tag"
+download "$lp_url" "$lp_zip"
+
+# Extract next to the zip, keeping the tag in the folder name so versions don't mix.
+lp_dir="$TOOLS_DIR/lovepotion/$lp_tag"
+if [ ! -d "$lp_dir" ] || [ "$FORCE" -eq 1 ]; then
+    rm -rf "$lp_dir"
+    mkdir -p "$lp_dir"
+    unzip -q -o "$lp_zip" -d "$lp_dir"
+    echo "  extracted to: $lp_dir"
+fi
+
+# --- Azahar (Linux AppImage) ------------------------------------------------
+echo "Azahar ($AZAHAR_REPO):"
+az_json="$(latest_release "$AZAHAR_REPO")"
+az_tag="$(jq -r '.tag_name' <<<"$az_json")"
+az_url="$(jq -r '.assets[] | select(.name == "azahar.AppImage") | .browser_download_url' <<<"$az_json" | head -n 1)"
+
+if [ -z "$az_url" ] || [ "$az_url" = "null" ]; then
+    echo "error: no azahar.AppImage found in Azahar release $az_tag" >&2
+    exit 1
+fi
+
+az_app="$TOOLS_DIR/azahar/azahar-$az_tag.AppImage"
+echo "  latest: $az_tag"
+download "$az_url" "$az_app"
+chmod +x "$az_app"
+ln -sfn "$az_app" "$TOOLS_DIR/azahar/azahar.AppImage"
+
+echo
+echo "Done."
+echo "  LövePotion 3DS: $lp_dir"
+echo "  Azahar:         $az_app"
+echo "Run Azahar with: $TOOLS_DIR/azahar/azahar.AppImage"
