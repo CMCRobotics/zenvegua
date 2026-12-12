@@ -125,6 +125,20 @@ See `demo/love/gauge/` for a complete example. The demo folder holds a symlink t
 which Windows checkouts don't resolve; on Windows, copy the library into `demo/love/`
 instead (see that folder's README).
 
+### LÖVE Potion (3DS)
+
+The 3DS gauge demo is in `demo/lovepotion/gauge/`, with setup and install steps in its
+README. In short:
+
+```sh
+bin/lovepotion-setup                      # LÖVE Potion 3DS runtime + Azahar
+demo/lovepotion/gauge/build.sh            # build/gauge.3dsx
+# copy to the SD card at sdmc:/3ds/gauge/gauge.3dsx, then run it from the Homebrew Launcher
+```
+
+The backend is `zenvegua/backend/lovepotion-mesh.lua`. It draws shapes as meshes, since the
+3DS can't rasterize the scene fast enough. Its usage is at the top of that file.
+
 ### Lutro (libretro)
 
 Lutro is a libretro-based Lua game framework that implements a subset of the LÖVE 2D API.
@@ -284,8 +298,8 @@ and ImageMagick's `convert`.
   against rsvg-convert; LÖVE demo loop with both square (480×480) and portrait (400×850)
   safe areas, under a stubbed `love` API; KOReader plugin control flow under stubs
   (`tests/koplugin_smoke.lua`). All pass under both Lua 5.1 and LuaJIT.
-- **Not verified**: the LÖVE demo in a real LÖVE window (desktop or Android); LövePotion
-  on hardware; the demo in the KOReader emulator with actual display (menus not driven);
+- **Not verified**: the LÖVE demo in a real LÖVE window (desktop or Android); the demo in the
+  KOReader emulator with actual display (menus not driven);
   KOReader on a Kindle. The KOReader backend is tested with a mock BlitBuffer
   (`tests/mock_koreader.lua`), not real KOReader modules. Specifically unverified: `Color8`
   narrowing for a 4bpp screen, the Kindle framebuffer type, and e-ink refresh quality in
@@ -300,11 +314,12 @@ and ImageMagick's `convert`.
 zenvegua/
   init.lua  xml.lua  util.lua  matrix.lua  color.lua  path.lua  flatten.lua
   stroke.lua  raster.lua  gradient.lua  scene.lua  render.lua  bindings.lua
-  backend/love.lua  backend/koreader.lua  backend/lutro.lua
+  backend/love.lua  backend/lovepotion-mesh.lua  backend/koreader.lua  backend/lutro.lua
 tests/   run.lua unit.lua lint.lua mock_koreader.lua mock_lutro.lua koplugin_smoke.lua lutro_smoke.lua
          dump_koreader.lua make_goldens.sh build_koplugin.sh svg/ golden/
 demo/
   love/      main.lua conf.lua gauge.svg README.md    LÖVE demo
+  lovepotion/gauge/  main.lua conf.lua build.sh README.md    LÖVE Potion (3DS) demo
   koreader/  zenvegua.koplugin/                       KOReader plugin (library copy made by build_koplugin.sh)
 koreader/                                     KOReader clone for the emulator (not part of the library)
 ```
