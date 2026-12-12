@@ -58,7 +58,12 @@ function M.install()
         image._last_draw = { x = x, y = y, r = r, sx = sx, sy = sy }
       end,
       setColor = function() end,  -- No-op for color setting
-      rectangle = function() end,  -- No-op for drawing rectangles
+      -- Records each rectangle; the backend draws every pixel block this way.
+      rectangle = function(mode, x, y, w, h)
+        local rects = _G.lutro.graphics.rects
+        rects[#rects + 1] = { mode = mode, x = x, y = y, w = w, h = h }
+      end,
+      rects = {},
       clear = function() end,  -- No-op for clearing
     },
   }

@@ -10,6 +10,13 @@ local util = require("zenvegua.util")
 
 local M = {}
 
+-- Fills device-space polygons. A buffer with a `sink` function receives the polygons
+-- and the paint instead of being rasterized (used by the mesh backends).
+local function fill_into(buf, polys, evenodd, paint)
+  if buf.sink then return buf.sink(polys, evenodd, paint) end
+  return raster.fill(buf, polys, evenodd, paint)
+end
+
 -- Elements that are never drawn directly.
 local SKIP = {
   defs = true, symbol = true, clipPath = true, mask = true, pattern = true,
@@ -228,7 +235,7 @@ local function draw_shape(doc, node, m, inh, buf)
   if fp then
     local dev = {}
     for i, pl in ipairs(polys) do dev[i] = transform_flat(pl.pts, m) end
-    raster.fill(buf, dev, inh["fill-rule"] == "evenodd", fp)
+    fill_into(buf, dev, inh["fill-rule"] == "evenodd", fp)
   end
 
   -- Stroke: outline in user space, then transformed like the fill
@@ -244,7 +251,7 @@ local function draw_shape(doc, node, m, inh, buf)
       })
       local dev = {}
       for i, p in ipairs(outline) do dev[i] = transform_flat(p, m) end
-      raster.fill(buf, dev, false, sp)
+      fill_into(buf, dev, false, sp)
     end
   end
 end
@@ -281,7 +288,7 @@ function draw(doc, node, parentM, parentInh, buf, depth)
   local op = util.opacity(own(node, "opacity"))
   if op <= 0 then return end
   local inh = inherit(parentInh, node)
-  if op < 1 then
+  if op < 1 and not buf.sink then
     -- group opacity: render the subtree alone, then composite it
     local layer = raster.newbuffer(buf.w, buf.h)
     content(doc, node, m, inh, layer, depth)

@@ -36,19 +36,24 @@ assert(img, "update should return image")
 assert(img.w == 100, "image width mismatch")
 assert(img.h == 100, "image height mismatch")
 
--- Draw at various scales
-view:draw(0, 0, 1)
-assert(img._last_draw, "draw call not recorded")
-assert(img._last_draw.x == 0, "draw x position incorrect")
-assert(img._last_draw.y == 0, "draw y position incorrect")
-assert(img._last_draw.sx == 1, "draw scale x incorrect")
-assert(img._last_draw.sy == 1, "draw scale y incorrect")
+-- Draw at various scales. The backend draws one filled rectangle per pixel block.
+local rects = _G.lutro.graphics.rects
+local function draw_rects(x, y, scale)
+  for i = #rects, 1, -1 do rects[i] = nil end
+  view:draw(x, y, scale)
+  return rects
+end
 
-view:draw(10, 20, 2)
-assert(img._last_draw.x == 10, "draw x position incorrect")
-assert(img._last_draw.y == 20, "draw y position incorrect")
-assert(img._last_draw.sx == 2, "draw scale x incorrect")
-assert(img._last_draw.sy == 2, "draw scale y incorrect")
+local r1 = draw_rects(0, 0, 1)
+assert(#r1 > 0, "draw call not recorded")
+assert(r1[1].mode == "fill", "rectangles should be filled")
+assert(r1[1].w == 1 and r1[1].h == 1, "1x1 block expected at scale 1")
+assert(r1[1].x >= 0 and r1[1].y >= 0, "rectangle position incorrect")
+
+local r2 = draw_rects(10, 20, 2)
+assert(#r2 > 0, "scaled draw call not recorded")
+assert(r2[1].w == 2 and r2[1].h == 2, "block size should scale with the draw scale")
+assert(r2[1].x >= 10 and r2[1].y >= 20, "draw offset not applied")
 
 -- Test bindings and state update
 doc:bind("circle", "fill", function(state)
